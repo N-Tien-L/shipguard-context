@@ -1,0 +1,128 @@
+modules:
+  jira:issuePanel:
+    - key: shipguard-issue-panel
+      title: ShipGuard Readiness & Context
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: issue-ui
+      render: native
+      resolver:
+        function: ui-resolver
+
+  rovo:mcp:
+    - key: shipguard-mcp
+      name: ShipGuard Context MCP
+      tools:
+        - evaluate-release-readiness
+        - get-issue-context-bundle
+        - record-preflight-verification
+
+  rovo:skill:
+    - key: shipguard-preflight
+      source:
+        dir: skills/shipguard-preflight
+      dependencies:
+        tools:
+          - get-issue-context-bundle
+          - record-preflight-verification
+
+  action:
+    - key: evaluate-release-readiness
+      name: Evaluate Release Readiness
+      function: mcp-evaluate-release
+      actionVerb: GET
+      description: >
+        Evaluates release readiness (0-100 score, GO/CAUTION/BLOCKED verdict,
+        unresolved blockers, and missing acceptance criteria) for a Jira
+        FixVersion or active sprint.
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: true
+          description: Jira project key (e.g. PROJ)
+        fixVersion:
+          title: Fix Version
+          type: string
+          required: false
+          description: Optional Jira FixVersion name; defaults to open sprint issues if
+            omitted.
+
+    - key: get-issue-context-bundle
+      name: Get Issue Context Bundle
+      function: mcp-issue-bundle
+      actionVerb: GET
+      description: >
+        Returns a consolidated context bundle for a Jira issue including
+        description, acceptance criteria check, linked blockers, related open
+        bugs, remote links, ship-readiness score, and prior pre-flight
+        verifications.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key (e.g. PROJ-42)
+
+    - key: record-preflight-verification
+      name: Record Preflight Verification
+      function: mcp-record-preflight
+      actionVerb: CREATE
+      description: >
+        Records a structured pre-flight verification result from an AI coding
+        agent back into the Jira issue's ShipGuard panel and optionally posts a
+        Jira summary comment.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Target Jira issue key (e.g. PROJ-42)
+        status:
+          title: Verification Status
+          type: string
+          required: true
+          description: One of PASS, WARN, or FAIL
+        summary:
+          title: Verification Summary
+          type: string
+          required: true
+          description: Concise summary of local tests, lint, diff checks, and risks found
+        postComment:
+          title: Post Jira Comment
+          type: boolean
+          required: false
+          description: Whether to also append a formatted Jira comment (default false)
+
+  function:
+    - key: ui-resolver
+      handler: index.uiResolver
+    - key: mcp-evaluate-release
+      handler: index.evaluateReleaseReadiness
+    - key: mcp-issue-bundle
+      handler: index.getIssueContextBundle
+    - key: mcp-record-preflight
+      handler: index.recordPreflightVerification
+
+resources:
+  - key: issue-ui
+    path: src/frontend/issuePanel.tsx
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+
+app:
+  id: ari:cloud:ecosystem::app/20bab281-fbaa-4da1-8efb-d32831896f9d
+  runtime:
+    name: nodejs22.x
+  rovo:
+    tag: shipgrd
+    description: Jira release readiness scoring and bidirectional IDE pre-flight
+      verification tools.
+    keywords:
+      - release-readiness
+      - preflight
+      - jira-context
